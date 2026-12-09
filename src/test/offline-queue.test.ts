@@ -19,3 +19,13 @@ describe("fila offline", () => {
     expect(left.map((o) => (o.kind === "add" ? o.tx.id : ""))).toEqual(["2", "3"]);
   });
 });
+
+describe("edição offline", () => {
+  const tx = { id: "L1", date: "2026-12-01", type: "variavel" as const, category: "Lazer", description: "a", amount: 10, payment: "Pix", essential: true };
+  it("editar algo ainda não enviado troca o que será enviado", () => {
+    expect(enqueue([{ kind: "add", tx }], { kind: "update", tx: { ...tx, amount: 20 } })).toEqual([{ kind: "add", tx: { ...tx, amount: 20 } }]);
+  });
+  it("a edição pendente aparece sobre os dados da planilha", () => {
+    expect(applyPending([tx], [{ kind: "update", tx: { ...tx, amount: 30 } }])[0]?.amount).toBe(30);
+  });
+});

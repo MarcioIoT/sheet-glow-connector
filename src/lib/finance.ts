@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import seed from "./seed.json";
-import { addSheetTx, listSheetTxs, removeSheetTx } from "./sheets.functions";
+import { addSheetTx, listSheetTxs, removeSheetTx, updateSheetTx } from "./sheets.functions";
 import { applyPending, enqueue, flushQueue, type PendingOp } from "./offline-queue";
 
 export type TxType = "ganho" | "fixa" | "variavel";
@@ -119,7 +119,7 @@ export function useFinance() {
   const queueRef = useRef(pending);
   queueRef.current = pending;
   const busy = useRef(false);
-  const send = (op: PendingOp) => (op.kind === "add" ? addSheetTx({ data: op.tx }) : removeSheetTx({ data: { id: op.id } }));
+  const send = (op: PendingOp) => (op.kind === "add" ? addSheetTx({ data: op.tx }) : op.kind === "update" ? updateSheetTx({ data: op.tx }) : removeSheetTx({ data: { id: op.id } }));
   const reload = async () => {
     if (busy.current) return;
     busy.current = true;
@@ -157,7 +157,11 @@ export function useFinance() {
     setTxs((p) => p.filter((t) => t.id !== id));
     push({ kind: "remove", id });
   };
-  return { txs, goals, setGoals, add, remove, sync, reload, pendingCount: pending.length };
+  const update = (tx: Tx) => {
+    setTxs((p) => p.map((t) => (t.id === tx.id ? tx : t)));
+    push({ kind: "update", tx });
+  };
+  return { txs, goals, setGoals, add, update, remove, sync, reload, pendingCount: pending.length };
 }
 
 /** Saídas divididas em essenciais e não essenciais: o que não está marcado como não essencial conta como essencial. */

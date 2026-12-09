@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { appendTx, deleteTx, readTxs } from "./sheets.server";
+import { appendTx, deleteTx, updateTx, readTxs } from "./sheets.server";
 
 const txSchema = z.object({
   id: z.string().min(1).max(40),
@@ -25,3 +25,7 @@ export const addSheetTx = createServerFn({ method: "POST" })
 export const removeSheetTx = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ id: z.string().min(1).max(40) }).parse(d))
   .handler(async ({ data }) => { await deleteTx(data.id); return { ok: true }; });
+
+export const updateSheetTx = createServerFn({ method: "POST" })
+  .inputValidator((d) => txSchema.parse(d))
+  .handler(async ({ data }) => { await updateTx(data); return { ok: true }; });

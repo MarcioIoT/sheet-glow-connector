@@ -55,13 +55,26 @@ export async function readTxs(): Promise<Tx[]> {
   return rows.map(rowToTx).filter((t): t is Tx => t !== null);
 }
 
-export async function appendTx(t: Tx) {
+function txRow(t: Tx) {
   const [y, mo] = t.date.split("-");
-  const row = [t.id, t.date, MONTHS[Number(mo) - 1] ?? "", Number(y), TYPE_TO[t.type], t.category, t.description, t.amount, t.payment,
+  return [t.id, t.date, MONTHS[Number(mo) - 1] ?? "", Number(y), TYPE_TO[t.type], t.category, t.description, t.amount, t.payment,
     t.essential === null ? "" : t.essential ? "Essencial" : "Não Essencial"];
+}
+
+export async function appendTx(t: Tx) {
+  const row = txRow(t);
   await call(`/values/${TAB}!A:J:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`, {
     method: "POST", body: JSON.stringify({ values: [row] }),
   });
+}
+
+/** Reescreve a linha do lançamento pelo ID; se ele sumiu da planilha, volta a ser incluído. */
+export async function updateTx(t: Tx) {
+  const ids = await call(`/values/${TAB}!A:A`);
+  const col = (ids["values"] as unknown[][] | undefined) ?? [];
+  const idx = col.findIndex((r) => String(r[0] ?? "") === t.id);
+  if (idx < 1) return appendTx(t);
+  await call(`/values/${TAB}!A${idx + 1}:J${idx + 1}?valueInputOption=USER_ENTERED`, { method: "PUT", body: JSON.stringify({ values: [txRow(t)] }) });
 }
 
 export async function deleteTx(id: string) {

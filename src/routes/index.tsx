@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { Bar, BarChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
-import { ArrowDownRight, ArrowUp, ArrowUpRight, ChevronLeft, ChevronRight, Sparkles, Trash2, Wand2, LayoutDashboard, List, Target, BookOpen, Rocket } from "lucide-react";
+import { ArrowDownRight, ArrowUp, ArrowUpRight, ChevronLeft, ChevronRight, Pencil, Sparkles, Trash2, Wand2, LayoutDashboard, List, Target, BookOpen, Rocket } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Methods } from "@/components/Methods";
 import { NavMenu } from "@/components/NavMenu";
 import { Projects } from "@/components/Projects";
@@ -42,7 +43,7 @@ const NAV_ITEMS = [
 const COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
 
 function Index() {
-  const { txs, goals, setGoals, add, remove, sync, reload, pendingCount } = useFinance();
+  const { txs, goals, setGoals, add, update, remove, sync, reload, pendingCount } = useFinance();
   const [month, setMonth] = useState("2026-11");
   const [tab, setTab] = useState<"painel" | "lancamentos" | "metas" | "projetos" | "metodos">("painel");
   const s = useMemo(() => summarize(txs, month), [txs, month]);
@@ -149,7 +150,7 @@ function Index() {
         </div>
       )}
 
-      {tab === "lancamentos" && <TxList list={s.list} onRemove={remove} onAdd={add} month={month} />}
+      {tab === "lancamentos" && <TxList list={s.list} onRemove={remove} onUpdate={update} onAdd={add} month={month} />}
 
       {tab === "metodos" && <Methods s={s} />}
 
@@ -213,10 +214,11 @@ function QuickAdd({ onAdd }: { onAdd: (t: Omit<Tx, "id">) => void }) {
   );
 }
 
-function TxList({ list, onRemove, onAdd, month }: { list: Tx[]; onRemove: (id: string) => void; onAdd: (t: Omit<Tx, "id">) => void; month: string }) {
+function TxList({ list, onRemove, onUpdate, onAdd, month }: { list: Tx[]; onRemove: (id: string) => void; onUpdate: (t: Tx) => void; onAdd: (t: Omit<Tx, "id">) => void; month: string }) {
   const [form, setForm] = useState({ date: `${month}-01`, type: "variavel" as TxType, category: CATEGORIES.variavel[0] ?? "Outros", description: "", amount: "", payment: "Pix", essential: true });
   const sorted = [...list].sort((a, b) => b.date.localeCompare(a.date));
   const field = "min-h-11 min-w-0 w-full rounded-lg bg-secondary px-3 py-2 text-base md:text-sm";
+  const [editing, setEditing] = useState<Tx | null>(null);
   return (
     <div className="mt-5 space-y-4 md:mt-0">
       <form className="grid grid-cols-2 gap-3 rounded-3xl bg-card p-4 lg:grid-cols-7" onSubmit={(e) => {
@@ -248,13 +250,51 @@ function TxList({ list, onRemove, onAdd, month }: { list: Tx[]; onRemove: (id: s
               <p className="truncate font-semibold">{t.description}</p>
               <p className="truncate text-xs text-muted-foreground">{t.date.split("-").reverse().join("/")} · {t.category} · {t.payment}{t.essential === false ? " · não essencial" : ""}</p>
             </div>
-            <div className="flex items-center gap-3">
-              <span className={`whitespace-nowrap font-mono text-xs md:text-base ${t.type === "ganho" ? "text-success" : ""}`}>{t.type === "ganho" ? "+" : "−"}{brl(t.amount)}</span>
+            <div className="flex items-center gap-1 md:gap-2">
+              <span className={`mr-1 whitespace-nowrap font-mono text-xs md:text-base ${t.type === "ganho" ? "text-success" : ""}`}>{t.type === "ganho" ? "+" : "−"}{brl(t.amount)}</span>
+              <Button variant="ghost" size="icon" aria-label={`Editar ${t.description}`} onClick={() => setEditing(t)} className="size-11 text-muted-foreground hover:text-foreground"><Pencil className="size-4" /></Button>
               <Button variant="ghost" size="icon" aria-label={`Excluir ${t.description}`} onClick={() => onRemove(t.id)} className="size-11 text-muted-foreground hover:text-destructive"><Trash2 className="size-4" /></Button>
             </div>
           </div>
         ))}
       </div>
+      <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
+        <DialogContent className="rounded-3xl sm:max-w-md">
+          <DialogHeader><DialogTitle>Editar lançamento</DialogTitle></DialogHeader>
+          {editing && <EditTx tx={editing} field={field} onSave={(t) => { onUpdate(t); setEditing(null); }} />}
+        </DialogContent>
+      </Dialog>
     </div>
+  );
+}
+
+function EditTx({ tx, field, onSave }: { tx: Tx; field: string; onSave: (t: Tx) => void }) {
+  const [f, setF] = useState({ ...tx, amount: String(tx.amount).replace(".", ",") });
+  const cats = CATEGORIES[f.type].includes(f.category) ? CATEGORIES[f.type] : [f.category, ...CATEGORIES[f.type]];
+  const pays = PAYMENTS.includes(f.payment) ? PAYMENTS : [f.payment, ...PAYMENTS];
+  return (
+    <form className="grid gap-3" onSubmit={(e) => {
+      e.preventDefault();
+      const amount = parseFloat(f.amount.replace(/\./g, "").replace(",", "."));
+      if (!amount || !f.description.trim()) return;
+      onSave({ ...f, amount, description: f.description.trim(), essential: f.type === "ganho" ? null : f.essential ?? true });
+    }}>
+      <input type="date" aria-label="Data" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} className={field} required />
+      <select aria-label="Tipo" value={f.type} onChange={(e) => { const t = e.target.value as TxType; setF({ ...f, type: t, category: CATEGORIES[t][0] ?? "Outros" }); }} className={field}>
+        {(Object.keys(TYPE_LABEL) as TxType[]).map((t) => <option key={t} value={t}>{TYPE_LABEL[t]}</option>)}
+      </select>
+      <select aria-label="Categoria" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} className={field}>
+        {cats.map((c) => <option key={c}>{c}</option>)}
+      </select>
+      <input aria-label="Descrição" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} className={field} />
+      <input aria-label="Valor" inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} className={field} />
+      <select aria-label="Forma de pagamento" value={f.payment} onChange={(e) => setF({ ...f, payment: e.target.value })} className={field}>
+        {pays.map((p) => <option key={p}>{p}</option>)}
+      </select>
+      {f.type !== "ganho" && (
+        <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={f.essential !== false} onChange={(e) => setF({ ...f, essential: e.target.checked })} className="size-5" />Essencial</label>
+      )}
+      <Button className="h-11 rounded-lg font-bold">Salvar na planilha</Button>
+    </form>
   );
 }
