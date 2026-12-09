@@ -11,6 +11,7 @@ import { SplitDetails } from "@/components/SplitDetails";
 import { MetricDetails } from "@/components/MetricDetails";
 import { MonthPicker } from "@/components/MonthPicker";
 import { RuleDetails } from "@/components/RuleDetails";
+import { InstallButton } from "@/components/InstallButton";
 import { brl, CATEGORIES, healthScore, MONTHS, monthKey, parseQuick, PAYMENTS, summarize, useFinance, type Tx, type TxType } from "@/lib/finance";
 
 export const Route = createFileRoute("/")({
@@ -39,7 +40,7 @@ const NAV_ITEMS = [
 const COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
 
 function Index() {
-  const { txs, goals, setGoals, add, remove, sync, reload } = useFinance();
+  const { txs, goals, setGoals, add, remove, sync, reload, pendingCount } = useFinance();
   const [month, setMonth] = useState("2026-11");
   const [tab, setTab] = useState<"painel" | "lancamentos" | "metas" | "projetos" | "metodos">("painel");
   const s = useMemo(() => summarize(txs, month), [txs, month]);
@@ -64,7 +65,7 @@ function Index() {
         <div className="min-w-0">
           <h1 className="text-3xl font-extrabold md:text-4xl">fluxo<span className="text-primary">.</span></h1>
           <button type="button" onClick={() => void reload()} className="text-left text-sm text-muted-foreground hover:text-foreground">
-            {sync === "loading" ? "sincronizando com o Google Planilhas…" : sync === "synced" ? "● conectado ao Google Planilhas" : "sem conexão com a planilha · tentar de novo"}
+            {sync === "loading" ? "sincronizando com o Google Planilhas…" : sync === "synced" ? "● conectado ao Google Planilhas" : pendingCount ? `○ offline · ${pendingCount} ${pendingCount === 1 ? "alteração aguardando" : "alterações aguardando"} envio` : "○ offline · usando dados salvos no aparelho"}
           </button>
         </div>
         <div className="flex shrink-0 items-center gap-0 rounded-full bg-card p-1 md:gap-2">
@@ -73,6 +74,8 @@ function Index() {
           <Button variant="ghost" size="icon" aria-label="Próximo mês" onClick={() => shift(1)} className="size-11 rounded-full hover:bg-secondary hover:text-foreground"><ChevronRight className="size-4" /></Button>
         </div>
       </header>
+
+      <InstallButton />
 
       <QuickAdd onAdd={(t) => { add(t); setMonth(monthKey(t.date)); }} />
 

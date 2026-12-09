@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import seed from "./seed.json";
 import { addSheetTx, listSheetTxs, removeSheetTx } from "./sheets.functions";
+import { applyPending, enqueue, flushQueue, type PendingOp } from "./offline-queue";
 
 export type TxType = "ganho" | "fixa" | "variavel";
 export type Tx = {
@@ -113,26 +114,50 @@ export type SyncState = "loading" | "synced" | "offline";
 export function useFinance() {
   const [txs, setTxs] = usePersisted<Tx[]>("fluxo.txs", (seed as { tx: Tx[] }).tx);
   const [goals, setGoals] = usePersisted<Record<string, number>>("fluxo.goals", DEFAULT_GOALS);
+  const [pending, setPending] = usePersisted<PendingOp[]>("fluxo.pending", []);
   const [sync, setSync] = useState<SyncState>("loading");
+  const queueRef = useRef(pending);
+  queueRef.current = pending;
+  const busy = useRef(false);
+  const send = (op: PendingOp) => (op.kind === "add" ? addSheetTx({ data: op.tx }) : removeSheetTx({ data: { id: op.id } }));
   const reload = async () => {
+    if (busy.current) return;
+    busy.current = true;
     setSync("loading");
     try {
+      if (typeof navigator !== "undefined" && !navigator.onLine) { setSync("offline"); return; }
+      const left = await flushQueue(queueRef.current, send);
+      setPending(left); queueRef.current = left;
       const r = await listSheetTxs();
       if (r.error) { setSync("offline"); return; }
-      setTxs(r.txs); setSync("synced");
+      setTxs(applyPending(r.txs, left));
+      setSync(left.length ? "offline" : "synced");
     } catch { setSync("offline"); }
+    finally { busy.current = false; }
   };
-  useEffect(() => { void reload(); }, []);
+  useEffect(() => {
+    void reload();
+    const on = () => void reload();
+    const off = () => setSync("offline");
+    window.addEventListener("online", on);
+    window.addEventListener("offline", off);
+    return () => { window.removeEventListener("online", on); window.removeEventListener("offline", off); };
+  }, []);
+  const push = (op: PendingOp) => {
+    const q = enqueue(queueRef.current, op);
+    setPending(q); queueRef.current = q;
+    void reload();
+  };
   const add = (t: Omit<Tx, "id">) => {
     const tx = { ...t, id: "L" + Date.now() };
     setTxs((p) => [tx, ...p]);
-    addSheetTx({ data: tx }).catch(() => setSync("offline"));
+    push({ kind: "add", tx });
   };
   const remove = (id: string) => {
     setTxs((p) => p.filter((t) => t.id !== id));
-    removeSheetTx({ data: { id } }).catch(() => setSync("offline"));
+    push({ kind: "remove", id });
   };
-  return { txs, goals, setGoals, add, remove, sync, reload };
+  return { txs, goals, setGoals, add, remove, sync, reload, pendingCount: pending.length };
 }
 
 /** Saídas divididas em essenciais e não essenciais: o que não está marcado como não essencial conta como essencial. */
