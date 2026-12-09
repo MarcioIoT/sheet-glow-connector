@@ -12,7 +12,7 @@ import { MetricDetails } from "@/components/MetricDetails";
 import { MonthPicker } from "@/components/MonthPicker";
 import { RuleDetails } from "@/components/RuleDetails";
 import { InstallButton } from "@/components/InstallButton";
-import { brl, CATEGORIES, healthScore, MONTHS, monthKey, parseQuick, PAYMENTS, summarize, useFinance, type Tx, type TxType } from "@/lib/finance";
+import { brl, CATEGORIES, healthScore, MONTHS, monthKey, parseQuick, PAYMENTS, summarize, useFinance, type SyncState, type Tx, type TxType } from "@/lib/finance";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -29,6 +29,7 @@ export const Route = createFileRoute("/")({
 });
 
 const TYPE_LABEL: Record<TxType, string> = { ganho: "Ganho", fixa: "Despesa fixa", variavel: "Despesa variável" };
+const STATE_LABEL: Record<SyncState, string> = { loading: "sincronizando", synced: "online", offline: "offline" };
 const NAV_ITEMS = [
   { key: "painel", label: "Painel", icon: LayoutDashboard },
   { key: "lancamentos", label: "Lançamentos", icon: List },
@@ -63,15 +64,24 @@ function Index() {
     <div className="mx-auto min-h-screen max-w-6xl px-4 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] font-sans md:py-8">
       <header className="mb-5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 md:mb-8 md:flex md:justify-between">
         <div className="min-w-0">
-          <h1 className="text-3xl font-extrabold md:text-4xl">fluxo<span
-            role="status"
-            aria-label={sync === "loading" ? "Sincronizando" : sync === "synced" ? "Online" : "Offline"}
-            title={sync === "loading" ? "Sincronizando" : sync === "synced" ? "Online" : "Offline"}
-            className={`transition-colors duration-300 ${sync === "loading" ? "animate-pulse text-yellow-400" : sync === "synced" ? "text-primary" : "text-destructive"}`}
-          >.</span></h1>
-          <button type="button" onClick={() => void reload()} className="text-left text-sm text-muted-foreground hover:text-foreground">
-            {sync === "loading" ? "sincronizando com o Google Planilhas…" : sync === "synced" ? "● conectado ao Google Planilhas" : pendingCount ? `○ offline · ${pendingCount} ${pendingCount === 1 ? "alteração aguardando" : "alterações aguardando"} envio` : "○ offline · usando dados salvos no aparelho"}
-          </button>
+          <h1 className="text-3xl font-extrabold md:text-4xl">
+            <button
+              type="button"
+              onClick={() => void reload()}
+              disabled={sync === "loading"}
+              aria-label={`fluxo, ${STATE_LABEL[sync]}. Sincronizar agora`}
+              title={`fluxo — ${STATE_LABEL[sync]} · clique para sincronizar`}
+              className="-ml-1.5 inline-flex items-center gap-1.5 rounded-xl px-1.5 py-0.5 transition-colors hover:bg-secondary/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-70"
+            >
+              fluxo<span
+                aria-hidden
+                className={`transition-colors duration-300 ${sync === "loading" ? "animate-pulse text-yellow-400" : sync === "synced" ? "text-primary" : "text-destructive"}`}
+              >.</span>
+              {pendingCount > 0 && (
+                <span className="rounded-full bg-secondary px-2 py-0.5 font-mono text-xs font-bold text-muted-foreground">{pendingCount}</span>
+              )}
+            </button>
+          </h1>
         </div>
         <div className="flex shrink-0 items-center gap-0 rounded-full bg-card p-1 md:gap-2">
           <Button variant="ghost" size="icon" aria-label="Mês anterior" onClick={() => shift(-1)} className="size-11 rounded-full hover:bg-secondary hover:text-foreground"><ChevronLeft className="size-4" /></Button>
