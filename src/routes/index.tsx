@@ -63,7 +63,12 @@ function Index() {
     <div className="mx-auto min-h-screen max-w-6xl px-4 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] font-sans md:py-8">
       <header className="mb-5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 md:mb-8 md:flex md:justify-between">
         <div className="min-w-0">
-          <h1 className="text-3xl font-extrabold md:text-4xl">fluxo<span className="text-primary">.</span></h1>
+          <h1 className="text-3xl font-extrabold md:text-4xl">fluxo<span
+            role="status"
+            aria-label={sync === "loading" ? "Sincronizando" : sync === "synced" ? "Online" : "Offline"}
+            title={sync === "loading" ? "Sincronizando" : sync === "synced" ? "Online" : "Offline"}
+            className={`transition-colors duration-300 ${sync === "loading" ? "animate-pulse text-yellow-400" : sync === "synced" ? "text-primary" : "text-destructive"}`}
+          >.</span></h1>
           <button type="button" onClick={() => void reload()} className="text-left text-sm text-muted-foreground hover:text-foreground">
             {sync === "loading" ? "sincronizando com o Google Planilhas…" : sync === "synced" ? "● conectado ao Google Planilhas" : pendingCount ? `○ offline · ${pendingCount} ${pendingCount === 1 ? "alteração aguardando" : "alterações aguardando"} envio` : "○ offline · usando dados salvos no aparelho"}
           </button>
