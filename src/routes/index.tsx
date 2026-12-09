@@ -77,7 +77,7 @@ function Index() {
             >
               fluxo<span
                 aria-hidden
-                className={`transition-colors duration-300 ${sync === "loading" ? "animate-pulse text-yellow-400" : sync === "synced" ? "text-primary" : "text-destructive"}`}
+                className={`transition-colors duration-300 ${sync === "loading" ? "animate-pulse text-yellow-400" : sync === "synced" ? "text-success" : "text-destructive"}`}
               >.</span>
               {pendingCount > 0 && (
                 <span className="rounded-full bg-secondary px-2 py-0.5 font-mono text-xs font-bold text-muted-foreground">{pendingCount}</span>

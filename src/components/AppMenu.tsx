@@ -1,21 +1,26 @@
 import { useEffect, useState } from "react";
-import { Bell, MoreVertical } from "lucide-react";
+import { Bell, Check, MoreVertical, Palette } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { applyTheme, loadTheme, THEMES, type ThemeId } from "@/lib/theme";
 import { Switch } from "@/components/ui/switch";
 import { dayKey, DEFAULT_REMINDER, focusQuickAdd, isDue, loadReminder, msUntilNext, saveReminder, showReminder, type ReminderPrefs } from "@/lib/reminder";
 
 type Perm = NotificationPermission | "unsupported";
 
-/** Menu de três pontinhos do topo: por enquanto só a configuração do lembrete diário. */
+/** Menu de três pontinhos do topo: lembrete diário e aparência. */
 export function AppMenu() {
   const [open, setOpen] = useState(false);
   const [prefs, setPrefs] = useState<ReminderPrefs>(DEFAULT_REMINDER);
   const [perm, setPerm] = useState<Perm>("default");
+  const [looks, setLooks] = useState(false);
+  const [theme, setTheme] = useState<ThemeId>("classico");
+  const pick = (id: ThemeId) => { setTheme(id); applyTheme(id); };
 
   useEffect(() => {
     setPrefs(loadReminder());
+    setTheme(loadTheme());
     setPerm(typeof Notification === "undefined" ? "unsupported" : Notification.permission);
     if (new URLSearchParams(location.search).get("novo") === "1") {
       history.replaceState(null, "", location.pathname);
@@ -64,6 +69,7 @@ export function AppMenu() {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-60">
           <DropdownMenuItem className="min-h-11" onSelect={() => setOpen(true)}><Bell className="size-4" />Configuração de lembrete</DropdownMenuItem>
+          <DropdownMenuItem className="min-h-11" onSelect={() => setLooks(true)}><Palette className="size-4" />Aparência</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
 
@@ -86,6 +92,27 @@ export function AppMenu() {
             {perm === "unsupported" && <p className="text-sm text-muted-foreground">Este navegador não tem notificações. No iPhone, instale o fluxo na Tela de Início primeiro.</p>}
             {perm === "granted" && <Button variant="secondary" className="h-11 w-full rounded-xl" onClick={() => void showReminder()}>Enviar aviso de teste</Button>}
             <p className="text-xs text-muted-foreground">O aviso sai no horário enquanto o fluxo estiver aberto ou em segundo plano; se ele estiver fechado, aparece assim que você abrir o app depois do horário.</p>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={looks} onOpenChange={setLooks}>
+        <DialogContent className="rounded-3xl sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Aparência</DialogTitle>
+            <DialogDescription>Escolha o visual do fluxo. Só muda as cores neste aparelho; seus dados continuam iguais.</DialogDescription>
+          </DialogHeader>
+          <div role="radiogroup" aria-label="Tema" className="grid gap-2">
+            {THEMES.map((t) => (
+              <button key={t.id} type="button" role="radio" aria-checked={theme === t.id} onClick={() => pick(t.id)}
+                className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border p-3 text-left transition active:scale-[0.98] ${theme === t.id ? "border-primary bg-secondary" : "border-border hover:bg-secondary/60"}`}>
+                <span className="flex shrink-0 -space-x-1.5" aria-hidden>
+                  {t.colors.map((c) => <span key={c} className="size-6 rounded-full border border-border" style={{ background: c }} />)}
+                </span>
+                <span className="min-w-0"><span className="block font-semibold">{t.label}</span><span className="block truncate text-xs text-muted-foreground">{t.desc}</span></span>
+                <Check className={`size-5 shrink-0 text-primary ${theme === t.id ? "" : "invisible"}`} />
+              </button>
+            ))}
           </div>
         </DialogContent>
       </Dialog>
