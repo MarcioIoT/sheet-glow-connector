@@ -1,0 +1,10 @@
+[
+ {"capability":"code","source":"github MarcioIoT/clever-sheet-app-maker","outcome":"migrate","status":"verified","next_action":""},
+ {"capability":"schema","source":"none (no database)","outcome":"not_applicable","status":"verified","next_action":""},
+ {"capability":"records","source":"Google Sheet tabs Lancamentos and Metas_Projetos","outcome":"preserve external provider","status":"verified (read)","next_action":"writes (add/delete entry, save project) not exercised to avoid touching real data"},
+ {"capability":"browser-local data","source":"goals and menu preferences in localStorage of the old site","outcome":"not transferable","status":"accepted","next_action":"user re-enters goals on the new address"},
+ {"capability":"auth","source":"none","outcome":"not_applicable","status":"verified","next_action":""},
+ {"capability":"external providers","source":"Google Sheets connector","outcome":"preserve","status":"verified","next_action":""},
+ {"capability":"public endpoints","source":"server functions without sign-in read/write the sheet","outcome":"preserve","status":"reported","next_action":"user decides whether to add sign-in before publishing"},
+ {"capability":"verification","source":"","outcome":"build OK, 13 tests pass, app shows 'conectado ao Google Planilhas'","status":"verified","next_action":""}
+]

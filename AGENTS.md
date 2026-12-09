@@ -22,9 +22,20 @@ use the editor.
 - **AI gateway.** Keep model calls on Lovable's gateway, and keep
   `LOVABLE_API_KEY` out of browser code.
 - **Connectors.** Lovable provides native connectors. `list_connectors` shows
-  which are enabled; `get_connector_setup_url` only returns the dashboard link. When a
+  which are enabled; `add_connector` only returns the dashboard link. When a
   connector is enabled, calls go through the connector gateway and need
   `LOVABLE_API_KEY`. When Lovable does not provide one, users can bring their
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+
+
+- Use CSS media queries at the md breakpoint for mobile navigation and layout; this adapts automatically without user-agent detection or hydration differences.
+- Keep health-history aggregation browser-safe and reuse the existing monthly healthScore formula; annual views aggregate calendar-year transactions and scale monthly goals to twelve months, so annual and monthly comparisons use matching periods.
+- Use one MetricDetails dialog for income, expenses and balance, reusing healthHistory totals to keep dashboard and period details consistent.
+- Transactions' source of truth is the Google Sheet (tab "Lancamentos", via the Google Sheets connector in src/lib/sheets.server.ts); localStorage is only a fast-open cache and goals stay local, because the user edits the sheet directly too.
+- Projects come from the sheet tab "Metas_Projetos" (rows pre-seeded with IDs PRJ###): new projects fill the first row with an ID but no name, delete clears B:M keeping the ID, so the sheet's ID sequence stays intact.
+- Main menu order/visibility is a per-device preference in localStorage (src/lib/nav-prefs.ts, rendered by NavMenu via the shadcn ContextMenu, which handles both right-click and touch long-press); the last visible item can't be hidden so navigation never disappears.
+- RuleDetails (50/30/20 card and dialog) derives its buckets from rule503020 over healthHistory summaries and its verdict from rule503020Status, so the dashboard, the Métodos tab and period comparisons never disagree.
+- SplitDetails is the one card-and-dialog for two-group outflow splits (kind "essential", "type" or "payment"), over healthHistory summaries; the essential split is the same essentialSplit rule503020 uses, so the cards always agree; credit-card detection lives only in isCredit (finance.ts), and card spending counts in the purchase month because the Lancamentos tab has no bill due date.
