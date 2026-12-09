@@ -12,6 +12,7 @@ import { MetricDetails } from "@/components/MetricDetails";
 import { MonthPicker } from "@/components/MonthPicker";
 import { RuleDetails } from "@/components/RuleDetails";
 import { InstallButton } from "@/components/InstallButton";
+import { AppMenu } from "@/components/AppMenu";
 import { brl, CATEGORIES, healthScore, MONTHS, monthKey, parseQuick, PAYMENTS, summarize, useFinance, type SyncState, type Tx, type TxType } from "@/lib/finance";
 
 export const Route = createFileRoute("/")({
@@ -62,7 +63,7 @@ function Index() {
 
   return (
     <div className="mx-auto min-h-screen max-w-6xl px-4 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] font-sans md:py-8">
-      <header className="mb-5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 md:mb-8 md:flex md:justify-between">
+      <header className="mb-5 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 md:mb-8 md:flex md:justify-between">
         <div className="min-w-0">
           <h1 className="text-3xl font-extrabold md:text-4xl">
             <button
@@ -88,6 +89,7 @@ function Index() {
           <MonthPicker month={month} txs={txs} onChange={setMonth} />
           <Button variant="ghost" size="icon" aria-label="Próximo mês" onClick={() => shift(1)} className="size-11 rounded-full hover:bg-secondary hover:text-foreground"><ChevronRight className="size-4" /></Button>
         </div>
+        <AppMenu />
       </header>
 
       <InstallButton />
@@ -195,7 +197,7 @@ function QuickAdd({ onAdd }: { onAdd: (t: Omit<Tx, "id">) => void }) {
     <form onSubmit={(e) => { e.preventDefault(); if (preview) { onAdd(preview); setText(""); } }}>
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-full border border-border bg-card py-1 pl-4 pr-1">
         <Wand2 className="size-4 shrink-0 text-primary" />
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder='Ex.: ifood 42,50 no crédito' aria-label="Lançamento rápido" className="h-9 min-w-0 w-full bg-transparent text-base outline-hidden placeholder:text-muted-foreground md:text-sm" />
+        <input id="quick-add" value={text} onChange={(e) => setText(e.target.value)} placeholder='Ex.: ifood 42,50 no crédito' aria-label="Lançamento rápido" className="h-9 min-w-0 w-full bg-transparent text-base outline-hidden placeholder:text-muted-foreground md:text-sm" />
         <Button size="icon" disabled={!preview} aria-label="Lançar" className="size-9 shrink-0 rounded-full"><ArrowUp className="size-4" /></Button>
       </div>
       {preview && (

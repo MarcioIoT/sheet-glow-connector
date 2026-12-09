@@ -28,6 +28,7 @@ export default defineConfig({
         devOptions: { enabled: false },
         workbox: {
           navigateFallback: null,
+          importScripts: ["/notify-sw.js"],
           globPatterns: ["**/*.{js,css,png,svg,ico,webmanifest,woff2}"],
           cleanupOutdatedCaches: true,
           clientsClaim: true,
