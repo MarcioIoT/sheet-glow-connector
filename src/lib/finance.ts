@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import seed from "./seed.json";
+import { getSheetId } from "./sheet-config";
 import { addSheetTx, listSheetTxs, removeSheetTx, updateSheetTx } from "./sheets.functions";
 import { applyPending, enqueue, flushQueue, type PendingOp } from "./offline-queue";
 
@@ -119,7 +120,7 @@ export function useFinance() {
   const queueRef = useRef(pending);
   queueRef.current = pending;
   const busy = useRef(false);
-  const send = (op: PendingOp) => (op.kind === "add" ? addSheetTx({ data: op.tx }) : op.kind === "update" ? updateSheetTx({ data: op.tx }) : removeSheetTx({ data: { id: op.id } }));
+  const send = (op: PendingOp) => (op.kind === "add" ? addSheetTx({ data: { ...op.tx, sheet: getSheetId() } }) : op.kind === "update" ? updateSheetTx({ data: { ...op.tx, sheet: getSheetId() } }) : removeSheetTx({ data: { id: op.id, sheet: getSheetId() } }));
   const reload = async () => {
     if (busy.current) return;
     busy.current = true;
@@ -128,7 +129,7 @@ export function useFinance() {
       if (typeof navigator !== "undefined" && !navigator.onLine) { setSync("offline"); return; }
       const left = await flushQueue(queueRef.current, send);
       setPending(left); queueRef.current = left;
-      const r = await listSheetTxs();
+      const r = await listSheetTxs({ data: { sheet: getSheetId() } });
       if (r.error) { setSync("offline"); return; }
       setTxs(applyPending(r.txs, left));
       setSync(left.length ? "offline" : "synced");

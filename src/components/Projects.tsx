@@ -3,6 +3,7 @@ import { CalendarClock, Pencil, Plus, PiggyBank, RefreshCw, Trash2, TrendingUp }
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { brl } from "@/lib/finance";
+import { getSheetId } from "@/lib/sheet-config";
 import { deleteProject, listProjects, saveProject } from "@/lib/projects.functions";
 
 type Project = { row: number; id: string; name: string; category: string; target: number; saved: number; deadline: string; status: string; priority: string; notes: string };
@@ -42,7 +43,7 @@ export function Projects() {
 
   const load = async () => {
     setState("loading");
-    try { const r = await listProjects(); if (r.error) { setState("error"); return; } setData(r); setState("ok"); }
+    try { const r = await listProjects({ data: { sheet: getSheetId() } }); if (r.error) { setState("error"); return; } setData(r); setState("ok"); }
     catch { setState("error"); }
   };
   useEffect(() => { void load(); }, []);
@@ -51,7 +52,7 @@ export function Projects() {
     setBusy(true);
     try {
       const { id: _id, ...rest } = p;
-      await saveProject({ data: rest });
+      await saveProject({ data: { ...rest, sheet: getSheetId() } });
       setEdit(null); setDeposit(null);
       await load();
     } catch { setState("error"); } finally { setBusy(false); }
@@ -59,7 +60,7 @@ export function Projects() {
   const remove = async (p: Project) => {
     if (!confirm(`Excluir o projeto "${p.name}" da planilha?`)) return;
     setBusy(true);
-    try { await deleteProject({ data: { row: p.row } }); setEdit(null); await load(); } catch { setState("error"); } finally { setBusy(false); }
+    try { await deleteProject({ data: { row: p.row, sheet: getSheetId() } }); setEdit(null); await load(); } catch { setState("error"); } finally { setBusy(false); }
   };
   const openNew = () => {
     const free = data.freeRows[0];

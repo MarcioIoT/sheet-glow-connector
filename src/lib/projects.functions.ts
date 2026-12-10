@@ -1,8 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { clearProject, readProjects, writeProject } from "./sheets.server";
+import { sheetField } from "./sheets.functions";
 
 const schema = z.object({
+  sheet: sheetField,
   row: z.number().int().min(2).max(5000),
   name: z.string().trim().min(1).max(120),
   category: z.string().max(60),
@@ -14,15 +16,17 @@ const schema = z.object({
   notes: z.string().max(500),
 });
 
-export const listProjects = createServerFn({ method: "GET" }).handler(async () => {
-  try { return { ...(await readProjects()), error: null as string | null }; }
+export const listProjects = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({ sheet: sheetField }).parse(d ?? {}))
+  .handler(async ({ data }) => {
+  try { return { ...(await readProjects(data.sheet)), error: null as string | null }; }
   catch (e) { console.error(e); return { projects: [], freeRows: [], error: "Não foi possível ler a aba de projetos" }; }
 });
 
 export const saveProject = createServerFn({ method: "POST" })
   .inputValidator((d) => schema.parse(d))
-  .handler(async ({ data }) => { await writeProject(data); return { ok: true }; });
+  .handler(async ({ data }) => { const { sheet, ...p } = data; await writeProject(sheet, p); return { ok: true }; });
 
 export const deleteProject = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ row: z.number().int().min(2).max(5000) }).parse(d))
-  .handler(async ({ data }) => { await clearProject(data.row); return { ok: true }; });
+  .inputValidator((d) => z.object({ sheet: sheetField, row: z.number().int().min(2).max(5000) }).parse(d))
+  .handler(async ({ data }) => { await clearProject(data.sheet, data.row); return { ok: true }; });

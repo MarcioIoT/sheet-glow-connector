@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
-import { Bell, Check, MoreVertical, Palette } from "lucide-react";
+import { Download, FileSpreadsheet, Bell, Check, MoreVertical, Palette } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { applyTheme, loadTheme, THEMES, type ThemeId } from "@/lib/theme";
+import { Input } from "@/components/ui/input";
+import { testSheet } from "@/lib/sheets.functions";
+import { getSheetId, parseSheetId, setSheetId } from "@/lib/sheet-config";
 import { Switch } from "@/components/ui/switch";
 import { dayKey, DEFAULT_REMINDER, focusQuickAdd, isDue, loadReminder, msUntilNext, saveReminder, showReminder, type ReminderPrefs } from "@/lib/reminder";
 
@@ -12,6 +15,25 @@ type Perm = NotificationPermission | "unsupported";
 /** Menu de três pontinhos do topo: lembrete diário e aparência. */
 export function AppMenu() {
   const [open, setOpen] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [link, setLink] = useState("");
+  const [current, setCurrent] = useState("");
+  const [sheetMsg, setSheetMsg] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+  const openSheet = () => { const id = getSheetId(); setCurrent(id); setLink(id ? `https://docs.google.com/spreadsheets/d/${id}/edit` : ""); setSheetMsg(null); setSheetOpen(true); };
+  const connect = async () => {
+    const id = parseSheetId(link);
+    if (!id) { setSheetMsg("Cole o link da planilha do Google (docs.google.com/spreadsheets/...)."); return; }
+    if ((JSON.parse(localStorage.getItem("fluxo.pending") ?? "[]") as unknown[]).length) { setSheetMsg("Ainda há lançamentos aguardando envio. Sincronize antes de trocar de planilha."); return; }
+    setChecking(true); setSheetMsg(null);
+    try {
+      const r = await testSheet({ data: { sheet: id } });
+      if (r.error) { setSheetMsg(r.error); return; }
+      setSheetId(id); location.reload();
+    } catch { setSheetMsg("Sem conexão. Tente de novo quando estiver online."); }
+    finally { setChecking(false); }
+  };
+  const useDefault = () => { setSheetId(""); location.reload(); };
   const [prefs, setPrefs] = useState<ReminderPrefs>(DEFAULT_REMINDER);
   const [perm, setPerm] = useState<Perm>("default");
   const [looks, setLooks] = useState(false);
@@ -70,6 +92,7 @@ export function AppMenu() {
         <DropdownMenuContent align="end" className="w-60">
           <DropdownMenuItem className="min-h-11" onSelect={() => setOpen(true)}><Bell className="size-4" />Configuração de lembrete</DropdownMenuItem>
           <DropdownMenuItem className="min-h-11" onSelect={() => setLooks(true)}><Palette className="size-4" />Aparência</DropdownMenuItem>
+          <DropdownMenuItem className="min-h-11" onSelect={openSheet}><FileSpreadsheet className="size-4" />Minha planilha</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
 
@@ -113,6 +136,33 @@ export function AppMenu() {
                 <Check className={`size-5 shrink-0 text-primary ${theme === t.id ? "" : "invisible"}`} />
               </button>
             ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={sheetOpen} onOpenChange={setSheetOpen}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-3xl sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Minha planilha</DialogTitle>
+            <DialogDescription>{current ? "Este aparelho está usando a sua planilha." : "Este aparelho está usando a planilha padrão do fluxo."}</DialogDescription>
+          </DialogHeader>
+          <ol className="grid gap-3 text-sm">
+            <li className="grid gap-2">
+              <span><b>1.</b> Baixe o modelo e envie para o seu Google Drive.</span>
+              <Button asChild variant="secondary" className="min-h-11 justify-start rounded-2xl">
+                <a href="/modelo-fluxo.xlsx" download><Download className="size-4" />Baixar planilha modelo</a>
+              </Button>
+            </li>
+            <li><b>2.</b> No Drive, abra o arquivo e toque em <i>Arquivo → Salvar como Planilhas Google</i>.</li>
+            <li><b>3.</b> Toque em <i>Compartilhar</i> e, em "Acesso geral", escolha <i>Qualquer pessoa com o link</i> como <i>Editor</i>.</li>
+            <li className="grid gap-2">
+              <span><b>4.</b> Copie o link e cole aqui:</span>
+              <Input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://docs.google.com/spreadsheets/d/..." aria-label="Link da planilha" className="min-h-11 rounded-2xl" />
+            </li>
+          </ol>
+          {sheetMsg && <p role="alert" className="text-sm text-destructive">{sheetMsg}</p>}
+          <div className="grid gap-2">
+            <Button onClick={() => void connect()} disabled={checking || !link.trim()} className="min-h-11 rounded-2xl">{checking ? "Conferindo planilha…" : "Conectar planilha"}</Button>
+            {current && <Button variant="ghost" onClick={useDefault} className="min-h-11 rounded-2xl">Voltar para a planilha padrão</Button>}
           </div>
         </DialogContent>
       </Dialog>

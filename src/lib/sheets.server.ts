@@ -8,11 +8,11 @@ const MONTHS = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "
 const TYPE_FROM: Record<string, TxType> = { ganho: "ganho", "despesa fixa": "fixa", "despesa variável": "variavel", "despesa variavel": "variavel" };
 const TYPE_TO: Record<TxType, string> = { ganho: "Ganho", fixa: "Despesa Fixa", variavel: "Despesa Variável" };
 
-async function call(path: string, init?: RequestInit) {
+async function call(sheet: string, path: string, init?: RequestInit) {
   const lovable = process.env["LOVABLE_API_KEY"];
   const key = process.env["GOOGLE_SHEETS_API_KEY"];
   if (!lovable || !key) throw new Error("Conexão com o Google Planilhas não configurada");
-  const res = await fetch(`${GATEWAY_URL}/spreadsheets/${SPREADSHEET_ID}${path}`, {
+  const res = await fetch(`${GATEWAY_URL}/spreadsheets/${sheet || SPREADSHEET_ID}${path}`, {
     ...init,
     headers: { Authorization: `Bearer ${lovable}`, "X-Connection-Api-Key": key, "Content-Type": "application/json" },
   });
@@ -49,8 +49,8 @@ export function rowToTx(r: unknown[]): Tx | null {
   };
 }
 
-export async function readTxs(): Promise<Tx[]> {
-  const d = await call(`/values/${TAB}!A2:J?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING`);
+export async function readTxs(sheet: string): Promise<Tx[]> {
+  const d = await call(sheet, `/values/${TAB}!A2:J?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING`);
   const rows = (d["values"] as unknown[][] | undefined) ?? [];
   return rows.map(rowToTx).filter((t): t is Tx => t !== null);
 }
@@ -61,31 +61,31 @@ function txRow(t: Tx) {
     t.essential === null ? "" : t.essential ? "Essencial" : "Não Essencial"];
 }
 
-export async function appendTx(t: Tx) {
+export async function appendTx(sheet: string, t: Tx) {
   const row = txRow(t);
-  await call(`/values/${TAB}!A:J:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`, {
+  await call(sheet, `/values/${TAB}!A:J:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`, {
     method: "POST", body: JSON.stringify({ values: [row] }),
   });
 }
 
 /** Reescreve a linha do lançamento pelo ID; se ele sumiu da planilha, volta a ser incluído. */
-export async function updateTx(t: Tx) {
-  const ids = await call(`/values/${TAB}!A:A`);
+export async function updateTx(sheet: string, t: Tx) {
+  const ids = await call(sheet, `/values/${TAB}!A:A`);
   const col = (ids["values"] as unknown[][] | undefined) ?? [];
   const idx = col.findIndex((r) => String(r[0] ?? "") === t.id);
-  if (idx < 1) return appendTx(t);
-  await call(`/values/${TAB}!A${idx + 1}:J${idx + 1}?valueInputOption=USER_ENTERED`, { method: "PUT", body: JSON.stringify({ values: [txRow(t)] }) });
+  if (idx < 1) return appendTx(sheet, t);
+  await call(sheet, `/values/${TAB}!A${idx + 1}:J${idx + 1}?valueInputOption=USER_ENTERED`, { method: "PUT", body: JSON.stringify({ values: [txRow(t)] }) });
 }
 
-export async function deleteTx(id: string) {
-  const meta = await call(`?fields=sheets.properties(sheetId,title)`);
+export async function deleteTx(sheet: string, id: string) {
+  const meta = await call(sheet, `?fields=sheets.properties(sheetId,title)`);
   const sheets = (meta["sheets"] as { properties: { sheetId: number; title: string } }[] | undefined) ?? [];
   const sheetId = sheets.find((s) => s.properties.title === TAB)?.properties.sheetId;
-  const ids = await call(`/values/${TAB}!A:A`);
+  const ids = await call(sheet, `/values/${TAB}!A:A`);
   const col = (ids["values"] as unknown[][] | undefined) ?? [];
   const idx = col.findIndex((r) => String(r[0] ?? "") === id);
   if (sheetId === undefined || idx < 1) return;
-  await call(`:batchUpdate`, {
+  await call(sheet, `:batchUpdate`, {
     method: "POST",
     body: JSON.stringify({ requests: [{ deleteDimension: { range: { sheetId, dimension: "ROWS", startIndex: idx, endIndex: idx + 1 } } }] }),
   });
@@ -98,8 +98,8 @@ export type Project = {
 const PTAB = "Metas_Projetos";
 const num = (v: unknown) => (typeof v === "number" ? v : parseFloat(String(v ?? "").replace(/[^\d,.-]/g, "").replace(/\./g, "").replace(",", ".")) || 0);
 
-export async function readProjects(): Promise<{ projects: Project[]; freeRows: { row: number; id: string }[] }> {
-  const d = await call(`/values/${PTAB}!A2:M?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING`);
+export async function readProjects(sheet: string): Promise<{ projects: Project[]; freeRows: { row: number; id: string }[] }> {
+  const d = await call(sheet, `/values/${PTAB}!A2:M?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING`);
   const rows = (d["values"] as unknown[][] | undefined) ?? [];
   const projects: Project[] = [];
   const freeRows: { row: number; id: string }[] = [];
@@ -117,13 +117,13 @@ export async function readProjects(): Promise<{ projects: Project[]; freeRows: {
 const brDate = (iso: string) => { const [y, m, d] = iso.split("-"); return y && m && d ? `${d}/${m}/${y}` : iso; };
 
 /** Escreve só as colunas digitadas; F, G, I e J ficam para as fórmulas da planilha ou são recalculadas no app. */
-export async function writeProject(p: Omit<Project, "id">) {
+export async function writeProject(sheet: string, p: Omit<Project, "id">) {
   const remaining = Math.max(0, p.target - p.saved);
   const pct = p.target > 0 ? Math.min(1, p.saved / p.target) : 0;
   const now = new Date();
   const [y, m] = p.deadline.split("-").map(Number);
   const months = y && m ? Math.max(1, (y - now.getFullYear()) * 12 + (m - 1 - now.getMonth())) : 1;
-  await call(`/values:batchUpdate`, {
+  await call(sheet, `/values:batchUpdate`, {
     method: "POST",
     body: JSON.stringify({ valueInputOption: "USER_ENTERED", data: [
       { range: `${PTAB}!B${p.row}:E${p.row}`, values: [[p.name, p.category, p.target, p.saved]] },
@@ -133,6 +133,19 @@ export async function writeProject(p: Omit<Project, "id">) {
   });
 }
 
-export async function clearProject(row: number) {
-  await call(`/values:batchClear`, { method: "POST", body: JSON.stringify({ ranges: [`${PTAB}!B${row}:M${row}`] }) });
+export async function clearProject(sheet: string, row: number) {
+  await call(sheet, `/values:batchClear`, { method: "POST", body: JSON.stringify({ ranges: [`${PTAB}!B${row}:M${row}`] }) });
+}
+
+/** Confere se a planilha existe, está acessível e tem as abas que o app usa. */
+export async function checkSheet(sheet: string): Promise<string | null> {
+  try {
+    const meta = await call(sheet, `?fields=sheets.properties.title`);
+    const titles = ((meta["sheets"] as { properties: { title: string } }[] | undefined) ?? []).map((x) => x.properties.title);
+    const missing = [TAB, PTAB].filter((t) => !titles.includes(t));
+    return missing.length ? `A planilha não tem a aba ${missing.join(" e ")}. Use o modelo do fluxo.` : null;
+  } catch (e) {
+    console.error(e);
+    return "Não consegui abrir essa planilha. Confira o link e se ela está compartilhada como Editor para qualquer pessoa com o link.";
+  }
 }
