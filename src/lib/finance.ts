@@ -109,6 +109,12 @@ function usePersisted<T>(key: string, initial: T) {
   return [v, setV] as const;
 }
 
+/** Próximo ID sequencial no padrão da planilha (L122 → L123), com no mínimo 3 dígitos. */
+export function nextTxId(txs: { id: string }[]) {
+  const max = txs.reduce((m, t) => { const n = /^L(\d{1,6})$/.exec(t.id); return n ? Math.max(m, Number(n[1])) : m; }, 0);
+  return "L" + String(max + 1).padStart(3, "0");
+}
+
 export type SyncState = "loading" | "synced" | "offline";
 
 /** Lançamentos vêm da planilha do Google; o navegador guarda só uma cópia para abrir rápido. */
@@ -117,6 +123,8 @@ export function useFinance() {
   const [goals, setGoals] = usePersisted<Record<string, number>>("fluxo.goals", DEFAULT_GOALS);
   const [pending, setPending] = usePersisted<PendingOp[]>("fluxo.pending", []);
   const [sync, setSync] = useState<SyncState>("loading");
+  const txsRef = useRef(txs);
+  txsRef.current = txs;
   const queueRef = useRef(pending);
   queueRef.current = pending;
   const busy = useRef(false);
@@ -150,7 +158,8 @@ export function useFinance() {
     void reload();
   };
   const add = (t: Omit<Tx, "id">) => {
-    const tx = { ...t, id: "L" + Date.now() };
+    const tx: Tx = { ...t, id: nextTxId(txsRef.current) };
+    txsRef.current = [tx, ...txsRef.current];
     setTxs((p) => [tx, ...p]);
     push({ kind: "add", tx });
   };

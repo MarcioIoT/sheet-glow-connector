@@ -111,3 +111,11 @@ describe("cartão de crédito × à vista", () => {
     expect(spendByPayment(s, false)).toEqual([["Pix", 250], ["Cartão de Débito", 50]]);
   });
 });
+
+import { nextTxId } from "@/lib/finance";
+describe("nextTxId", () => {
+  it("continua a sequência da planilha", () => {
+    expect(nextTxId([{ id: "L122" }, { id: "L014" }, { id: "L1797012892550" }])).toBe("L123");
+    expect(nextTxId([])).toBe("L001");
+  });
+});
