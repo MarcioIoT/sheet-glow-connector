@@ -61,11 +61,21 @@ function txRow(t: Tx) {
     t.essential === null ? "" : t.essential ? "Essencial" : "Não Essencial"];
 }
 
+async function tabId(sheet: string) {
+  const meta = await call(sheet, `?fields=sheets.properties(sheetId,title)`);
+  const sheets = (meta["sheets"] as { properties: { sheetId: number; title: string } }[] | undefined) ?? [];
+  return sheets.find((s) => s.properties.title === TAB)?.properties.sheetId;
+}
+
+/** Novo lançamento entra sempre na linha 2, logo abaixo do cabeçalho, herdando a formatação da linha de baixo. */
 export async function appendTx(sheet: string, t: Tx) {
-  const row = txRow(t);
-  await call(sheet, `/values/${TAB}!A:J:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`, {
-    method: "POST", body: JSON.stringify({ values: [row] }),
+  const sheetId = await tabId(sheet);
+  if (sheetId === undefined) throw new Error(`Aba ${TAB} não encontrada`);
+  await call(sheet, `:batchUpdate`, {
+    method: "POST",
+    body: JSON.stringify({ requests: [{ insertDimension: { range: { sheetId, dimension: "ROWS", startIndex: 1, endIndex: 2 }, inheritFromBefore: false } }] }),
   });
+  await call(sheet, `/values/${TAB}!A2:J2?valueInputOption=USER_ENTERED`, { method: "PUT", body: JSON.stringify({ values: [txRow(t)] }) });
 }
 
 /** Reescreve a linha do lançamento pelo ID; se ele sumiu da planilha, volta a ser incluído. */
